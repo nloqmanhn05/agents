@@ -13,6 +13,40 @@ def load_data() -> dict:
     return json.loads(DATA.read_text(encoding="utf-8"))
 
 
+SAMPLE_DAY = "2026-11-27"
+PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
+
+
+def _parse_date(value: str) -> date:
+    """Parse a strict YYYY-MM-DD date. Raises ValueError."""
+    parsed = date.fromisoformat(value)
+    if parsed.isoformat() != value:
+        raise ValueError(value)
+    return parsed
+
+
+def get_upcoming_tasks(days: int = 7, as_of: str = SAMPLE_DAY) -> dict:
+    """Return unfinished tasks due within `days` days of `as_of` (YYYY-MM-DD), including overdue ones.
+
+    Each task has days_left (negative when overdue) and overdue. Sorted by deadline, then priority.
+    """
+    try:
+        today = _parse_date(as_of)
+    except ValueError:
+        return {"status": "error", "message": "Use YYYY-MM-DD for as_of."}
+    if isinstance(days, bool) or not isinstance(days, int) or days < 0:
+        return {"status": "error", "message": "days must be a non-negative integer."}
+    upcoming = []
+    for task in load_data()["tasks"]:
+        if task.get("completed"):
+            continue
+        days_left = (date.fromisoformat(task["deadline"]) - today).days
+        if days_left <= days:
+            upcoming.append({**task, "days_left": days_left, "overdue": days_left < 0})
+    upcoming.sort(key=lambda t: (t["deadline"], PRIORITY_RANK.get(t["priority"], 3)))
+    return {"status": "success", "as_of": as_of, "tasks": upcoming}
+
+
 def get_tasks() -> dict:
     """Return all tasks and their priority, deadline and completion status."""
     return {"status": "success", "tasks": load_data()["tasks"]}
