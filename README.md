@@ -1,124 +1,95 @@
-# Build an agent to plan your day
+# Diagrams — `productivity_agent`
 
-GDG on Campus Universiti Malaya × REC | Let Him Cook
+Mermaid diagrams for the **Agent Design and Development** documentation of `productivity_agent` (Google ADK + Gemini).
 
-A simple personal productivity agent built with Google ADK and Gemini. The code is ready. Run it, try its tools, and make it your own personal assistant.
+---
 
-## 1. Get started
+## 1. System Architecture Diagram
 
-You need Python 3.11 or 3.12, VS Code, internet access, and your own [Gemini API key](https://aistudio.google.com/app/apikey). Use fictional or non-sensitive profile and task details; instructions, prompts and tool results can be sent to Gemini.
+Shows the static components, local vs. cloud boundaries, configuration, and data flow.
 
-Open a terminal:
+```mermaid
+flowchart LR
+    U["User<br/>(ADK Web / localhost:8000)"]
 
-```bash
-git clone https://github.com/faizmibadurrahman/gdg-personal-productivity-agent.git
-cd gdg-personal-productivity-agent
+    subgraph LOCAL["productivity_agent (Local Python / Google ADK)"]
+        direction TB
+        INIT["__init__.py<br/>Exports agent for ADK"]
+        ENV[".env<br/>GOOGLE_API_KEY & GEMINI_MODEL"]
+        AGENT["root_agent (agent.py)<br/>instruction + PERSONAL_PROFILE<br/>Guardrails: no invented facts,<br/>explicit writes, honest errors"]
+        TOOLS["tools.py<br/>get_tasks() | get_schedule() | add_task()<br/>Validation: YYYY-MM-DD, priority, duplicates"]
+        DATA[("data.json<br/>Live tasks & schedule")]
+        SEED[("sample_data.json<br/>Starter seed (2026-11-27)")]
+
+        INIT -->|"exposes"| AGENT
+        ENV -.->|"loads config"| AGENT
+        AGENT -->|"tool calls"| TOOLS
+        TOOLS -->|"structured dict<br/>(success / error)"| AGENT
+        TOOLS <-->|"read / write"| DATA
+        SEED -.->|"auto-copied on 1st run"| DATA
+    end
+
+    LLM(("Gemini LLM<br/>gemini-3.5-flash<br/>(Cloud API)"))
+
+    U -->|"natural language prompt"| AGENT
+    AGENT -->|"daily plan / confirmation"| U
+    AGENT <-->|"prompt + tool schemas<br/>↔ tool calls / text"| LLM
 ```
 
-Alternatively, download the ZIP, extract it, and open the project folder in VS Code. Run the remaining commands from the folder containing `requirements.txt`.
+---
 
-## 2. Set up
+## 2. Runtime Sequence Diagram
 
-**Windows (PowerShell)**
+Shows how `productivity_agent` handles both **reading/planning a day** and **adding a task with validation**.
 
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item productivity_agent\.env.example productivity_agent\.env
+```mermaid
+sequenceDiagram
+    participant U as User (ADK Web)
+    participant A as root_agent (agent.py)
+    participant L as Gemini (gemini-3.5-flash)
+    participant T as tools.py
+    participant D as data.json
+
+    Note over U,D: Flow A — Read & Plan the Day
+    U->>A: "Plan my day for 27 Nov 2026"
+    A->>L: Prompt + instruction + PERSONAL_PROFILE + tool schemas
+    L-->>A: Call get_schedule() & get_tasks()
+    A->>T: Execute get_schedule() & get_tasks()
+    T->>D: load_data() (copies sample_data.json if missing)
+    D-->>T: Tasks & fixed schedule JSON
+    T-->>A: {"status": "success", ...}
+    A->>L: Tool results
+    L-->>A: Preference-aware timetable (no overlaps)
+    A-->>U: Final daily plan
+
+    Note over U,D: Flow B — Add a Task (Validated Write)
+    U->>A: "Add task: Submit OS worksheet, 2026-11-27, high"
+    A->>L: Prompt + instruction + tool schemas
+    L-->>A: Call add_task(title, deadline, priority)
+    A->>T: Execute add_task(...)
+    alt Valid & not duplicate
+        T->>D: Append task & write data.json
+        D-->>T: Saved
+        T-->>A: {"status": "success", "task": ...}
+        A->>L: Success result
+        L-->>A: Confirmation message
+        A-->>U: Task added confirmation
+    else Invalid date/priority/title or duplicate
+        T-->>A: {"status": "error", "message": ...}
+        A->>L: Error result
+        L-->>A: Honest error explanation
+        A-->>U: Reports error (never claims success)
+    end
 ```
 
-Use `py -3.12` if you have Python 3.12.
+---
 
-**macOS / Linux**
+## Reading Guide
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-cp productivity_agent/.env.example productivity_agent/.env
-```
-
-Use Python 3.11 or 3.12 for the virtual environment. Skip the copy command if you already have a `.env` file.
-
-Open `productivity_agent/.env` and replace `YOUR_API_KEY` with your Gemini API key. Keep this file private. Check your API project's access, quota and costs.
-
-## 3. Run the agent
-
-**Windows**
-
-```powershell
-.\.venv\Scripts\adk.exe web
-```
-
-**macOS / Linux**
-
-```bash
-.venv/bin/adk web
-```
-
-Open [localhost:8000](http://localhost:8000), select `productivity_agent` and start chatting. Keep the terminal running.
-
-## 4. Try these prompts
-
-1. What tasks do I have?
-2. Plan my day on 27 November 2026 around my schedule and deadlines.
-3. Add a task called Submit group assignment, due 2026-11-29, priority high.
-4. Show my tasks again.
-
-Look at the tool calls in ADK Web. The new task should appear in `productivity_agent/data.json`. The schedule is fictional and fixed to 27 November 2026.
-
-## 5. Explore the code
-
-| File | Purpose |
+| Symbol / Arrow | Meaning |
 | --- | --- |
-| `agent.py` | Sets the model, personal profile, instructions and available tools. |
-| `tools.py` | Defines `get_tasks()`, `get_schedule()` and `add_task()`. |
-| `data.json` | Stores your local tasks and schedule. Created from `sample_data.json` on the first tool call. |
-
-These files are inside `productivity_agent/`.
-
-## 6. Your turn: make it yours
-
-Open `productivity_agent/agent.py` and find the personal profile:
-
-```python
-PERSONAL_PROFILE = """
-My name is John Pork.
-I am a university student studying Computer Science.
-
-My priorities:
-- Academic assignments
-- Clubs
-- Personal wellbeing
-
-My preferences:
-- I am most productive in the morning.
-- I prefer 45-minute study sessions.
-- Give me a 15-minute break between sessions.
-- Keep my evenings free after 8 PM.
-- Prioritize upcoming deadlines.
-
-Plan my day around my preferences,
-existing commitments and unfinished tasks.
-"""
-```
-
-Replace John Pork's fictional profile with your own fictional or non-sensitive details. Freely change the name, role, priorities, work habits, preferred study times, breaks and other planning preferences. Keep the opening and closing triple quotes. You do not need to modify the tools or the rest of the Python code.
-
-Save the file, stop ADK with `Ctrl+C`, run the same launch command again, and start a new session. Try the same prompt as before:
-
-> Plan my day on 27 November 2026 around my schedule and deadlines, taking my preferences into account.
-
-Compare the new plan with your original one. Did the agent adapt its work sessions, breaks and priorities while respecting your fixed commitments?
-
-Next, open `productivity_agent/data.json` and change one fictional task or scheduled activity. Keep the JSON format intact. Ask the agent to plan your day again. The profile tells the agent how to plan; the tools provide the task and schedule data.
-
-**Done!** You have run an AI agent, used its tools, and made it your own personal productivity assistant.
-
-## Quick fixes
-
-- Agent missing? Run ADK from the project root.
-- API error? Check your key, model access and quota.
-- Changes not showing? Save, restart ADK, and open a new session.
-- Reset sample data: stop ADK and delete only `productivity_agent/data.json`. It will be recreated on the next tool call.
-
-[Google ADK documentation](https://adk.dev/)
+| **Solid arrow (`-->` / `->>`)** | Runtime request, tool call, or returned data |
+| **Dashed arrow (`-.->`)** | Configuration (`.env`) or one-time seed copy (`sample_data.json`) |
+| **Cylinder (`[(...)]`)** | Persistent JSON file storage |
+| **Circle (`((...))`)** | External cloud LLM (`gemini-3.5-flash`) |
+| **Subgraph boundary** | Local Python / Google ADK code boundary |
