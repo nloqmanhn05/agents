@@ -1,11 +1,32 @@
 {
   "tasks": [
-    {"title": "Finish lab report", "deadline": "2026-11-28", "priority": "high", "completed": false},
-    {"title": "Revise computing mathematics", "deadline": "2026-11-30", "priority": "medium", "completed": false},
-    {"title": "Prepare club activity materials", "deadline": "2026-12-01", "priority": "low", "completed": false}
+    {
+      "title": "Finish lab report",
+      "deadline": "2026-11-28",
+      "priority": "high",
+      "completed": false
+    },
+    {
+      "title": "Revise computing mathematics",
+      "deadline": "2026-11-30",
+      "priority": "medium",
+      "completed": false
+    },
+    {
+      "title": "Prepare club activity materials",
+      "deadline": "2026-12-01",
+      "priority": "low",
+      "completed": false
+    }
   ],
   "schedule": [
-    {"time": "09:00-11:00", "event": "Programming lecture"},
-    {"time": "14:00-15:00", "event": "Club meeting"}
+    {
+      "time": "09:00-11:00",
+      "event": "Programming lecture"
+    },
+    {
+      "time": "14:00-15:00",
+      "event": "Club meeting"
+    }
   ]
-}
+} 
